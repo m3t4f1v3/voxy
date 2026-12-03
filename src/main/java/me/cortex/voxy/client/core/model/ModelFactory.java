@@ -180,7 +180,7 @@ public class ModelFactory {
 
         //Before we enqueue the baking of this blockstate, we must check if it has a fluid state associated with it
         // if it does, we must ensure that it is (effectivly) baked BEFORE we bake this blockstate
-        boolean isFluid = blockState.getBlock() instanceof LiquidBlock;
+        boolean isFluid = isFluidBlock(blockState);
         if ((!isFluid) && (!blockState.getFluidState().isEmpty())) {
             //Insert into the fluid LUT
             var fluidState = blockState.getFluidState().createLegacyBlock();
@@ -403,7 +403,7 @@ public class ModelFactory {
 
         //TODO: add thing for `blockState.hasEmissiveLighting()` and `blockState.getLuminance()`
 
-        boolean isFluid = blockState.getBlock() instanceof LiquidBlock;
+        boolean isFluid = isFluidBlock(blockState);
         int modelId = -1;
 
 
@@ -417,7 +417,8 @@ public class ModelFactory {
 
             clientFluidStateId = this.idMappings[fluidStateId];
             if (clientFluidStateId == -1) {
-                throw new IllegalStateException("Block has a fluid state but fluid state is not already baked!!!");
+                //Dont crash the render thread, render the block without its fluid
+                Logger.warn("Block has a fluid state but fluid state is not already baked, rendering without fluid: " + blockState);
             }
         }
 
@@ -805,6 +806,16 @@ public class ModelFactory {
         }
 
         return result;
+    }
+
+    /**
+     * True for LiquidBlock and for modded fluid blocks that extend plain Block (e.g. Supplementaries lumisene),
+     * whose fluid state's legacy block is the block itself.
+     */
+    public static boolean isFluidBlock(BlockState state) {
+        if (state.getBlock() instanceof LiquidBlock) return true;
+        var fluid = state.getFluidState();
+        return !fluid.isEmpty() && fluid.createLegacyBlock().getBlock() == state.getBlock();
     }
 
     private static BlockColor getColourProvider(Block block) {
