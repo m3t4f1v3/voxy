@@ -61,6 +61,7 @@ float getFragDistance(int fogShape, vec3 position) {
 
 void main() {
     float depth = texture(depthTex, UV.xy).r;
+    float rawDepth = depth;
     if (depth == 0.0f || depth == 1.0f) {
         discard;
     }
@@ -82,7 +83,11 @@ void main() {
     }
     #ifdef USE_ENV_FOG
     if (fogIntensity > 0.0){
-        float dist = getFragDistance(fogShape, point.xyz);
+        vec3 fogPoint = point;
+        #ifdef FOG_DEPTH_NEG_ONE_TO_ONE
+        fogPoint = rev3d(vec3(UV.xy, rawDepth * 2.0 - 1.0));
+        #endif
+        float dist = getFragDistance(fogShape, fogPoint);
         float fogLerp = smoothstep(fogParams.x, fogParams.y, dist);
         if (fogDensity > 0.0) fogLerp = (exp(fogDensity * fogLerp) - 1.0) / (exp(fogDensity) - 1.0);
         colour.rgb = mix(colour.rgb, fogColor.rgb, clamp(fogLerp * fogIntensity, 0.0, 1.0));
