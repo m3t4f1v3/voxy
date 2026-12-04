@@ -12,7 +12,8 @@ vec2 getLightmapUv(uint index) {
 layout(binding = LIGHTING_SAMPLER_BINDING) uniform sampler2D lightSampler;
 
 vec4 getLighting(uint index) {
-    return texture(lightSampler, getLightmapUv(index));
+    vec2 level = vec2((index>>4)&0xFu, index&0xFu);
+    return texture(lightSampler, clamp(level*(16.0f/256.0f), vec2(8.0f/256.0f), vec2(248.0f/256.0f)));
 }
 #endif
 
