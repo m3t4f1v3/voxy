@@ -41,22 +41,46 @@ public class MixinFogRenderer {
         }
 
         if (fogMode == FogMode.FOG_TERRAIN) {
-            // Do NOT override unique fog, it's always displayed close and meant for restricting vision
-            boolean noFogType = camera.getFluidInCamera() == FogType.NONE;
+            // Do NOT override unique fog (water, lava, powder snow...), it's meant for restricting vision
+            if (camera.getFluidInCamera() != FogType.NONE) {
+                vrs.setCapturedFog(RenderSystem.getShaderFogStart(), RenderSystem.getShaderFogEnd(), RenderSystem.getShaderFogColor());
+                return;
+            }
 
-            // Capture original fog values BEFORE we modify them,
-            // so Voxy's own fog pass can use the correct values
-            float capturedFogEnd = noFogType ?
-                VoxyConfig.CONFIG.sectionRenderDistance * 32 * 16 : RenderSystem.getShaderFogEnd();
+            // Fog spans from the camera to the edge of the LOD render distance, shared by vanilla chunks and LODs
+            float fogEnd = VoxyConfig.CONFIG.sectionRenderDistance * 32 * 16;
+            vrs.setCapturedFog(0, fogEnd, RenderSystem.getShaderFogColor());
 
-            vrs.setCapturedFog(RenderSystem.getShaderFogStart(), capturedFogEnd, RenderSystem.getShaderFogColor());
-
-            // Always hide vanilla terrain fog - either replaced by voxy or disabled completely
-            // unless it's special fog, in that case it must be rendered to restrict vision in regular chunks
-            if (noFogType) {
+            if (!VoxyConfig.CONFIG.useEnvironmentalFog || VoxyConfig.CONFIG.fogIntensity <= 0.0f) {
                 RenderSystem.setShaderFogStart(999999999);
                 RenderSystem.setShaderFogEnd(999999999);
+                return;
             }
+
+            RenderSystem.setShaderFogStart(0);
+            RenderSystem.setShaderFogEnd(voxy$matchedVanillaFogEnd(fogEnd, viewDistance));
         }
+    }
+
+    // Vanilla fog end that matches voxy's LOD fog (intensity and curve included) at the vanilla render distance
+    private static float voxy$matchedVanillaFogEnd(float lodEnd, float seam) {
+        if (seam <= 0 || lodEnd <= 0) return lodEnd;
+
+        float t = voxy$smoothstep(seam / lodEnd);
+        float density = VoxyConfig.CONFIG.fogDensity;
+        if (density > 0.0f) t = (float) ((Math.exp(density * t) - 1.0) / (Math.exp(density) - 1.0));
+        float target = Math.min(Math.max(t * VoxyConfig.CONFIG.fogIntensity, 0.0f), 1.0f);
+
+        if (target >= 1.0f) return seam;
+        if (target <= 1e-6f) return lodEnd;
+
+        // Inverse smoothstep
+        double x = 0.5 - Math.sin(Math.asin(1.0 - 2.0 * target) / 3.0);
+        return x <= 1e-6 ? lodEnd : (float) (seam / x);
+    }
+
+    private static float voxy$smoothstep(float x) {
+        float t = Math.min(Math.max(x, 0.0f), 1.0f);
+        return t * t * (3.0f - 2.0f * t);
     }
 }
