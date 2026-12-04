@@ -21,6 +21,7 @@ import java.util.List;
 public abstract class VoxyConfigScreenPages {
 //? if 1.20.1 {
     private static final Component[] SSAO_MODE_LABELS = {
+            Component.translatable("voxy.config.general.ssao_mode.baked"),
             Component.translatable("voxy.config.general.ssao_mode.auto"),
             Component.translatable("voxy.config.general.ssao_mode.basic"),
             Component.translatable("voxy.config.general.ssao_mode.better"),

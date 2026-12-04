@@ -109,7 +109,7 @@ uvec3 makeRemainingAttributes(const in BlockModel model, const in Quad quad, uin
 
     attributes.x = packVec4(tinting);
     attributes.y = conditionalTinting;
-    attributes.z = addin|(face<<8);
+    attributes.z = addin|(face<<8)|(extractAOPattern(quad)<<16);
     #endif
 
     return attributes;
