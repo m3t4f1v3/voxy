@@ -1,5 +1,7 @@
 package me.cortex.voxy.client.core.model.bakery;
 
+import me.cortex.voxy.common.util.JomlMem;
+
 import me.cortex.voxy.client.core.model.ModelFactory;
 import net.caffeinemc.mods.sodium.api.util.ColorABGR;
 import net.caffeinemc.mods.sodium.api.util.ColorARGB;
@@ -246,8 +248,8 @@ public class SoftwareRasterizer {
 
 
     private void loadTransformPos(Matrix4f transform, long addr, int vert, Vector3f out, Vector3f otherAttributesOut) {
-        this.scratch.setFromAddress(addr+vert*ReuseVertexConsumer.VERTEX_FORMAT_SIZE);
-        otherAttributesOut.setFromAddress(addr+vert*ReuseVertexConsumer.VERTEX_FORMAT_SIZE+3*4);
+        JomlMem.get(addr+vert*ReuseVertexConsumer.VERTEX_FORMAT_SIZE, this.scratch);
+        JomlMem.get(addr+vert*ReuseVertexConsumer.VERTEX_FORMAT_SIZE+3*4, otherAttributesOut);
         this.scratch.w = 1.0f;
         var vec = transform.transformProject(this.scratch);
         if (Math.abs(this.scratch.w-1.0f)>0.000001f)

@@ -172,7 +172,11 @@ dependencies {
     runtimeOnly("org.lwjgl:lwjgl-lmdb:$lwjglVersion:natives-windows")
     runtimeOnly("org.lwjgl:lwjgl-zstd:$lwjglVersion:natives-windows")
     runtimeOnly("org.lwjgl:lwjgl-lmdb:$lwjglVersion:natives-linux")
+    runtimeOnly("org.lwjgl:lwjgl-lmdb:$lwjglVersion:natives-macos")
+    runtimeOnly("org.lwjgl:lwjgl-lmdb:$lwjglVersion:natives-macos-arm64")
     runtimeOnly("org.lwjgl:lwjgl-zstd:$lwjglVersion:natives-linux")
+    runtimeOnly("org.lwjgl:lwjgl-zstd:$lwjglVersion:natives-macos")
+    runtimeOnly("org.lwjgl:lwjgl-zstd:$lwjglVersion:natives-macos-arm64")
 
     implementation(include("redis.clients:jedis:$jedisVersion")!!)
     implementation(include("org.rocksdb:rocksdbjni:$rocksdbVersion")!!)
@@ -185,7 +189,11 @@ dependencies {
     implementation(include("org.lwjgl:lwjgl-lmdb:$lwjglVersion:natives-windows")!!)
     implementation(include("org.lwjgl:lwjgl-zstd:$lwjglVersion:natives-windows")!!)
     implementation(include("org.lwjgl:lwjgl-lmdb:$lwjglVersion:natives-linux")!!)
+    implementation(include("org.lwjgl:lwjgl-lmdb:$lwjglVersion:natives-macos")!!)
+    implementation(include("org.lwjgl:lwjgl-lmdb:$lwjglVersion:natives-macos-arm64")!!)
     implementation(include("org.lwjgl:lwjgl-zstd:$lwjglVersion:natives-linux")!!)
+    implementation(include("org.lwjgl:lwjgl-zstd:$lwjglVersion:natives-macos")!!)
+    implementation(include("org.lwjgl:lwjgl-zstd:$lwjglVersion:natives-macos-arm64")!!)
     minecraftRuntimeLibraries("org.xerial:sqlite-jdbc:$sqliteJdbcVersion")
 }
 
