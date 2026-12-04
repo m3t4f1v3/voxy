@@ -82,6 +82,8 @@ dependencies {
     runtimeOnly("org.lwjgl:lwjgl:$lwjglVersion:natives-linux")
     runtimeOnly("org.lwjgl:lwjgl-zstd:$lwjglVersion:natives-windows")
     runtimeOnly("org.lwjgl:lwjgl-zstd:$lwjglVersion:natives-linux")
+    runtimeOnly("org.lwjgl:lwjgl-zstd:$lwjglVersion:natives-macos")
+    runtimeOnly("org.lwjgl:lwjgl-zstd:$lwjglVersion:natives-macos-arm64")
 
     implementation("redis.clients:jedis:$jedisVersion")
     implementation("org.rocksdb:rocksdbjni:$rocksdbVersion")
@@ -101,7 +103,11 @@ dependencies {
     shadedDependencies("org.lwjgl:lwjgl-lmdb:$lwjglVersion:natives-windows")
     shadedDependencies("org.lwjgl:lwjgl-zstd:$lwjglVersion:natives-windows")
     shadedDependencies("org.lwjgl:lwjgl-lmdb:$lwjglVersion:natives-linux")
+    shadedDependencies("org.lwjgl:lwjgl-lmdb:$lwjglVersion:natives-macos")
+    shadedDependencies("org.lwjgl:lwjgl-lmdb:$lwjglVersion:natives-macos-arm64")
     shadedDependencies("org.lwjgl:lwjgl-zstd:$lwjglVersion:natives-linux")
+    shadedDependencies("org.lwjgl:lwjgl-zstd:$lwjglVersion:natives-macos")
+    shadedDependencies("org.lwjgl:lwjgl-zstd:$lwjglVersion:natives-macos-arm64")
 }
 
 tasks.named<Jar>("jar") {
@@ -125,7 +131,11 @@ afterEvaluate {
         "org.lwjgl:lwjgl-lmdb:$lwjglVersion",
         "org.lwjgl:lwjgl-zstd:$lwjglVersion",
         "org.lwjgl:lwjgl-lmdb:$lwjglVersion:natives-linux",
+        "org.lwjgl:lwjgl-lmdb:$lwjglVersion:natives-macos",
+        "org.lwjgl:lwjgl-lmdb:$lwjglVersion:natives-macos-arm64",
         "org.lwjgl:lwjgl-zstd:$lwjglVersion:natives-linux",
+        "org.lwjgl:lwjgl-zstd:$lwjglVersion:natives-macos",
+        "org.lwjgl:lwjgl-zstd:$lwjglVersion:natives-macos-arm64",
     ).forEach { dependencies.add("additionalRuntimeClasspath", it) }
 }
 
