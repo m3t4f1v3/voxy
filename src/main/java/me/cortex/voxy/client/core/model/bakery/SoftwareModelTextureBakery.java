@@ -220,12 +220,12 @@ public class SoftwareModelTextureBakery {
         MemoryUtil.memSet(outputBuffer, 0, 16 * 16 * 8 * 6);
 
         boolean isBlock = true;
-        if (state.getBlock() instanceof LiquidBlock) {
+        if (ModelFactory.isFluidBlock(state)) {
             isBlock = false;
         }
 
         RenderType blockRenderLayer = null;
-        if (state.getBlock() instanceof LiquidBlock) {
+        if (ModelFactory.isFluidBlock(state)) {
             blockRenderLayer = ItemBlockRenderTypes.getRenderLayer(state.getFluidState());
         } else {
             if (state.getBlock() instanceof LeavesBlock) {
@@ -268,7 +268,7 @@ public class SoftwareModelTextureBakery {
             }
         } else {// Is fluid, slow path :(
 
-            if (!(state.getBlock() instanceof LiquidBlock))
+            if (!ModelFactory.isFluidBlock(state))
                 throw new IllegalStateException();
             for (int i = 0; i < VIEWS.length; i++) {
                 this.opaqueVC.reset();
