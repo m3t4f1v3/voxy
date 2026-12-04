@@ -53,6 +53,9 @@ public class HierarchicalOcclusionTraverser {
     private final GlBuffer nodeBuffer;
     private final GlBuffer uniformBuffer = new GlBuffer(1024).zero();
     private final GlBuffer statisticsBuffer = new GlBuffer(1024).zero();
+    //Whether the traversal shader was compiled with statistics. RenderStatistics.enabled is toggled at runtime
+    // (F3), so it must not be used to drive the per-frame statistics work for a shader compiled without it
+    private boolean hasStatistics;
 
 
     private int topNodeCount;
@@ -105,6 +108,7 @@ public class HierarchicalOcclusionTraverser {
             scr += "\n\n\n" + taa;
             this.pipeline = pipeline;
         }
+        this.hasStatistics = RenderStatistics.enabled;
         this.traversal = Shader.makeAuto(PRINTF_processor)
             .apply(pipeline.properties::apply)
             .defineIf("DEBUG", HIERARCHICAL_SHADER_DEBUG)
@@ -126,8 +130,8 @@ public class HierarchicalOcclusionTraverser {
 
             .define("RENDER_TRACKER_BINDING", RENDER_TRACKER_BINDING)
 
-            .defineIf("HAS_STATISTICS", RenderStatistics.enabled)
-            .defineIf("STATISTICS_BUFFER_BINDING", RenderStatistics.enabled, STATISTICS_BUFFER_BINDING)
+            .defineIf("HAS_STATISTICS", this.hasStatistics)
+            .defineIf("STATISTICS_BUFFER_BINDING", this.hasStatistics, STATISTICS_BUFFER_BINDING)
 
             .defineIf("TAA", taa != null)
 
@@ -254,7 +258,7 @@ public class HierarchicalOcclusionTraverser {
 
         PrintfDebugUtil.bind();
 
-        if (RenderStatistics.enabled) {
+        if (this.hasStatistics) {
             this.statisticsBuffer.zero();
         }
 
@@ -266,7 +270,7 @@ public class HierarchicalOcclusionTraverser {
 
         this.downloadResetRequestQueue();
 
-        if (RenderStatistics.enabled) {
+        if (this.hasStatistics) {
             DownloadStream.INSTANCE.download(this.statisticsBuffer, down->{
                 for (int i = 0; i < MAX_ITERATIONS; i++) {
                     RenderStatistics.hierarchicalTraversalCounts[i] = MemoryUtil.memGetInt(down.address+i*4L);
