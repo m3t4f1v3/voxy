@@ -57,14 +57,18 @@ public class MDICSectionRenderer extends AbstractSectionRenderer<MDICViewport, B
     private final Shader terrainShader;
     private final Shader translucentTerrainShader;
 
+    //Whether commandGenShader was compiled with statistics. RenderStatistics.enabled is toggled at runtime (F3), so it
+    // must not drive the per-frame statistics work; doing so for a shader without them broke LOD rendering (GLA/macOS)
+    private final boolean hasStatistics = RenderStatistics.enabled;
+
     private final Shader commandGenShader = Shader.make()
             .define("TRANSLUCENT_WRITE_BASE", 1024)
             .define("TEMPORAL_OFFSET", TEMPORAL_OFFSET)
 
             .define("TRANSLUCENT_DISTANCE_BUFFER_BINDING", 7)
 
-            .defineIf("HAS_STATISTICS", RenderStatistics.enabled)
-            .defineIf("STATISTICS_BUFFER_BINDING", RenderStatistics.enabled, STATISTICS_BUFFER_BINDING)
+            .defineIf("HAS_STATISTICS", this.hasStatistics)
+            .defineIf("STATISTICS_BUFFER_BINDING", this.hasStatistics, STATISTICS_BUFFER_BINDING)
 
             .add(ShaderType.COMPUTE, "voxy:lod/gl46/cmdgen.comp")
             .compile();
@@ -317,7 +321,7 @@ public class MDICSectionRenderer extends AbstractSectionRenderer<MDICViewport, B
             glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 6, viewport.positionScratchBuffer.id);
             glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 7, this.distanceCountBuffer.id);
 
-            if (RenderStatistics.enabled) {
+            if (this.hasStatistics) {
                 this.statisticsBuffer.zero();
                 glBindBufferBase(GL_SHADER_STORAGE_BUFFER, STATISTICS_BUFFER_BINDING, this.statisticsBuffer.id);
             }
@@ -327,7 +331,7 @@ public class MDICSectionRenderer extends AbstractSectionRenderer<MDICViewport, B
             glDispatchComputeIndirect(0);
             glMemoryBarrier(GL_COMMAND_BARRIER_BIT|GL_SHADER_STORAGE_BARRIER_BIT);
 
-            if (RenderStatistics.enabled) {
+            if (this.hasStatistics) {
                 DownloadStream.INSTANCE.download(this.statisticsBuffer, down->{
                     final int LAYERS = WorldEngine.MAX_LOD_LAYER+1;
                     for (int i = 0; i < LAYERS; i++) {
