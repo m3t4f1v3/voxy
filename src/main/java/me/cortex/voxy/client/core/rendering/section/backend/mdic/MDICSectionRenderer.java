@@ -1,5 +1,8 @@
 package me.cortex.voxy.client.core.rendering.section.backend.mdic;
 
+import me.cortex.voxy.client.config.VoxyConfig;
+import me.cortex.voxy.client.core.SSAO;
+import me.cortex.voxy.client.core.rendering.building.BakedAO;
 import me.cortex.voxy.common.util.JomlMem;
 
 
@@ -126,6 +129,10 @@ public class MDICSectionRenderer extends AbstractSectionRenderer<MDICViewport, B
         //Apply per face tinting
         addDirectionalFaceTint(builder, Minecraft.getInstance().level);
 
+        //Vanilla style AO baked into the quads, used instead of screen space AO in the baked mode
+        builder.defineIf("BAKED_AO", VoxyConfig.CONFIG.getSSAOMode() == SSAO.SSAOMode.BAKED)
+                .define("AO_PATTERN_TABLE", BakedAO.shaderTable());
+
         String frag = ShaderLoader.parse("voxy:lod/gl46/quads.frag");
 
         String opaqueFrag = pipeline.patchOpaqueShader(this, frag);
@@ -170,6 +177,7 @@ public class MDICSectionRenderer extends AbstractSectionRenderer<MDICViewport, B
         }
         MemoryUtil.memPutInt(ptr, viewport.frameId&0x7fffffff); ptr += 4;
         JomlMem.put(viewport.innerTranslation, ptr); ptr += 4*3;
+        MemoryUtil.memPutInt(ptr, Minecraft.getInstance().options.ambientOcclusion().get() ? 1 : 0); ptr += 4;
 
         UploadStream.INSTANCE.commit();
     }
