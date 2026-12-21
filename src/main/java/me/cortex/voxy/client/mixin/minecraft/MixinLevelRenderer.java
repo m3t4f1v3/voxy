@@ -9,6 +9,7 @@ import me.cortex.voxy.common.Logger;
 import me.cortex.voxy.common.world.WorldEngine;
 import me.cortex.voxy.commonImpl.VoxyCommon;
 import me.cortex.voxy.commonImpl.WorldIdentifier;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
 import org.jetbrains.annotations.Nullable;
@@ -23,10 +24,32 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MixinLevelRenderer implements IGetVoxyRenderSystem {
     @Shadow private @Nullable ClientLevel level;
     @Unique private VoxyRenderSystem renderer;
+    @Unique private boolean rebuildAfterIrisReload;
 
     @Override
     public VoxyRenderSystem voxy$getRenderSystem() {
         return this.renderer;
+    }
+
+    @Override
+    public void voxy$beforeIrisPipelineDestroy() {
+        //The renderer holds handles into the Iris pipeline, so free it while they are still valid
+        if (this.renderer != null) {
+            this.voxy$shutdownRenderer();
+            this.rebuildAfterIrisReload = true;
+        }
+    }
+
+    @Override
+    public void voxy$afterIrisPipelinePrepare() {
+        if (!this.rebuildAfterIrisReload) return;
+        //On a dimension change this runs before the new level is set, setLevel/allChanged handles that case
+        if (this.level == null || this.level != Minecraft.getInstance().level) return;
+        //Clear first, createRenderer can trigger another Iris reload if it fails
+        this.rebuildAfterIrisReload = false;
+        if (this.renderer == null) {
+            this.voxy$createRenderer();
+        }
     }
 
     @Inject(method = "allChanged()V", at = @At("RETURN"), order = 900)//We want to inject before sodium

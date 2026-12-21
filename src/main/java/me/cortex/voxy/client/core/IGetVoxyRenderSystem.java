@@ -6,6 +6,8 @@ public interface IGetVoxyRenderSystem {
     VoxyRenderSystem voxy$getRenderSystem();
     void voxy$shutdownRenderer();
     void voxy$createRenderer();
+    void voxy$beforeIrisPipelineDestroy();
+    void voxy$afterIrisPipelinePrepare();
 
     static VoxyRenderSystem getNullable() {
         var lr = (IGetVoxyRenderSystem)Minecraft.getInstance().levelRenderer;
