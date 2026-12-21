@@ -47,10 +47,10 @@ public class VoxyConfig
     public boolean useEnvironmentalFog = true;
 
     public SSAO.SSAOMode getSSAOMode() {
-        if (this.ssaoMode == null) return SSAO.SSAOMode.AUTO;
+        if (this.ssaoMode == null) return SSAO.SSAOMode.BAKED;
         try {
             return SSAO.SSAOMode.valueOf(this.ssaoMode.toUpperCase(Locale.ROOT));
-        } catch (Exception e) { return SSAO.SSAOMode.AUTO; }
+        } catch (Exception e) { return SSAO.SSAOMode.BAKED; }
     }
 
     public void setSSAOMode(SSAO.SSAOMode mode) {

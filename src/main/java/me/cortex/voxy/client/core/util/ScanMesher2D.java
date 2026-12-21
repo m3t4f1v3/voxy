@@ -19,7 +19,12 @@ public abstract class ScanMesher2D {
     //Two different ways to do it, scanline then only merge on change, or try to merge with previous row at every step
     // or even can also attempt to merge previous but if the lengths are different split the current one and merge to previous
     public final void putNext(long data) {
-        this.putNext0(data);
+        this.putNext0(this.preprocess(data, this.currentIndex));
+    }
+
+    //Lets subclasses adjust an element's data before merging, index is its position (x = index&31, row = index>>5)
+    protected long preprocess(long data, int index) {
+        return data;
     }
 
     private void putNext0(long data) {

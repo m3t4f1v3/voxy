@@ -112,6 +112,27 @@ vec4 computeColour(vec2 texturePos, vec4 colour) {
 
 #endif
 
+#if defined(BAKED_AO) && !defined(PATCHED_SHADER)
+//Vanilla style AO baked into the quad (see BakedAO.java): per cell corner levels, shade = 1 - 0.2*level,
+// interpolated over two triangles split along the brighter diagonal like sodium
+const uint AO_PATTERNS[32] = uint[32](AO_PATTERN_TABLE);
+
+float bakedAO(vec2 f) {
+    //Bit 6 is set for shaded (non translucent) models
+    if (bakedAOEnabled == 0u || (interData.w & (1u<<6)) == 0u) {
+        return 1.0f;
+    }
+    uint pattern = AO_PATTERNS[(interData.w>>16)&31u];
+    vec4 c = 1.0f - 0.2f*vec4((uvec4(pattern) >> uvec4(0, 2, 4, 6)) & 3u);//c00, c10, c01, c11
+    if (c.x + c.w > c.y + c.z) {
+        return f.x >= f.y ? c.x + f.x*(c.y-c.x) + f.y*(c.w-c.y)
+                          : c.x + f.y*(c.z-c.x) + f.x*(c.w-c.z);
+    }
+    return f.x + f.y <= 1.0f ? c.x + f.x*(c.y-c.x) + f.y*(c.z-c.x)
+                             : c.w + (1.0f-f.x)*(c.z-c.w) + (1.0f-f.y)*(c.y-c.w);
+}
+#endif
+
 
 void main() {
     //vec2 uv = vec2(0);
@@ -187,6 +208,9 @@ void main() {
 
     #ifndef PATCHED_SHADER
     colour = computeColour(texPos, colour);
+    #ifdef BAKED_AO
+    colour.rgb *= bakedAO(fract(uv));
+    #endif
     outColour = colour;
 
     #ifdef DEBUG_RENDER

@@ -28,6 +28,11 @@ uint extractLightId(uint64_t quad) {
     return Eu32(quad, 8, 55);
 }
 
+//Baked AO pattern (see BakedAO.java), stored in bits 42-45 and 63
+uint extractAOPattern(uint64_t quad) {
+    return Eu32(quad, 4, 42) | (Eu32(quad, 1, 63)<<4);
+}
+
 bool isQuadEmpty(uint64_t quad) {
     return quad == uint64_t(0);
 }
@@ -61,8 +66,7 @@ uint extractFace(ivec2 quad) {
 }
 
 uint extractStateId(ivec2 quad) {
-    //Eu32(quad, 20, 26);
-    return Eu32v(quad, 6, 26)|(Eu32v(quad, 14, 32)<<6);
+    return Eu32v(quad, 6, 26)|(Eu32v(quad, 10, 32)<<6);
 }
 
 uint extractBiomeId(ivec2 quad) {
@@ -71,6 +75,11 @@ uint extractBiomeId(ivec2 quad) {
 
 uint extractLightId(ivec2 quad) {
     return Eu32v(quad, 8, 55);
+}
+
+//Baked AO pattern (see BakedAO.java), stored in bits 42-45 and 63
+uint extractAOPattern(ivec2 quad) {
+    return Eu32v(quad, 4, 42) | (Eu32v(quad, 1, 63)<<4);
 }
 
 bool isQuadEmpty(ivec2 quad) {

@@ -267,10 +267,12 @@ void main() {
             ocolour = colour;
             ocolour.w = 1.0f;
 
+            #ifndef NO_AO
             if (hasAO) {
                 vec3 worldNormal = face2norm(face);
                 ocolour.rgb *= computeAO(vec3(point, depth), worldNormal);
             }
+            #endif
         }
     }
     imageStore(colourTexOut, ivec2(gl_GlobalInvocationID.xy), ocolour);

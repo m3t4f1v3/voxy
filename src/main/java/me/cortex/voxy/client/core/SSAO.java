@@ -26,11 +26,15 @@ import static org.lwjgl.opengl.GL30.GL_DEPTH_ATTACHMENT;
 import static org.lwjgl.opengl.GL30.GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME;
 import static org.lwjgl.opengl.GL33C.*;
 import static org.lwjgl.opengl.GL45.glGetNamedFramebufferAttachmentParameteri;
+import static org.lwjgl.opengl.GL42C.GL_SHADER_IMAGE_ACCESS_BARRIER_BIT;
+import static org.lwjgl.opengl.GL42C.GL_TEXTURE_FETCH_BARRIER_BIT;
+import static org.lwjgl.opengl.GL42C.glMemoryBarrier;
 import static org.lwjgl.opengl.GL45C.glBindTextureUnit;
 import static org.lwjgl.opengl.GL45C.glCreateSamplers;
 
 public class SSAO {
     public static enum SSAOMode {
+        BAKED,//Vanilla style AO baked into the LOD geometry (see BakedAO), this pass applies none
         AUTO,
         BASIC,
         BETTER,
@@ -38,7 +42,9 @@ public class SSAO {
     }
 
     public static SSAO createSSAO(RenderProperties properties, SSAOMode mode) {
-        if (mode == SSAOMode.BASIC) {
+        if (mode == SSAOMode.BAKED) {
+            return new SSAO(properties, true, false, 0);
+        } else if (mode == SSAOMode.BASIC) {
             return new SSAO(properties);
         } else if (mode == SSAOMode.BETTER) {
             return new SSAO(properties, true, 12);
@@ -66,6 +72,7 @@ public class SSAO {
     }
 
     private final Shader ssaoCompute;
+    private final boolean noAO;
     private final boolean isBetterSSAO;
     private final int spp;
 
@@ -75,10 +82,16 @@ public class SSAO {
     }
 
     public SSAO(RenderProperties properties, boolean betterSSAO, int samples) {
+        this(properties, false, betterSSAO, samples);
+    }
+
+    private SSAO(RenderProperties properties, boolean noAO, boolean betterSSAO, int samples) {
         var builder = Shader.make()
                 .apply(properties::apply)
+                .defineIf("NO_AO", noAO)
                 .add(ShaderType.COMPUTE, "voxy:post/ssao.comp");
 
+        this.noAO = noAO;
         this.spp = samples;
 
         boolean useConstArray = true;
@@ -164,6 +177,8 @@ public class SSAO {
         }
 
         glDispatchCompute((viewport.width+7)/8, (viewport.height+7)/8, 1);
+        //Make the output image writes visible to later texture reads
+        glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT | GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
 
         glBindTextureUnit(1, 0);
         glBindSampler(1,0);
@@ -179,6 +194,6 @@ public class SSAO {
     }
 
     public void addDebugInfo(List<String> debugLines) {
-        debugLines.add("SSAO: "+(this.isBetterSSAO?("new ("+this.spp+" spp)"):"basic"));
+        debugLines.add("SSAO: "+(this.noAO?"none (baked vanilla AO)":this.isBetterSSAO?("new ("+this.spp+" spp)"):"basic"));
     }
 }

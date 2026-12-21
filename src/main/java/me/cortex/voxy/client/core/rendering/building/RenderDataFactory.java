@@ -43,6 +43,9 @@ public class RenderDataFactory {
     private final int[] opaqueMasks = new int[32*32];
     private final int[] nonOpaqueMasks = new int[32*32];
     private final int[] fluidMasks = new int[32*32];//Used to separately mesh fluids, allowing for fluid + blockstate
+    //Fully opaque cells of the section plus a 1 cell border from neighbouring sections, for baked AO
+    // indexed [(y+1)*34 + (z+1)], bit x+1
+    private final long[] aoOccupancy = new long[34*34];
 
 
     //TODO: emit directly to memory buffer instead of long arrays
@@ -69,6 +72,15 @@ public class RenderDataFactory {
         public int auxiliaryPosition = 0;
         public boolean doAuxiliaryFaceOffset = true;
         public int axis = 0;//Y,Z,X
+
+        @Override
+        protected long preprocess(long data, int index) {
+            if (data == 0) {
+                return 0;
+            }
+            return data | RenderDataFactory.this.computeAOBits(data, this.axis,
+                    this.auxiliaryPosition + (this.doAuxiliaryFaceOffset ? 1 - (int) (data & 1) : 0), index & 31, (index >> 5) & 31);
+        }
 
         //Note x, z are in top right
         @Override
@@ -351,6 +363,134 @@ public class RenderDataFactory {
     }
 
     private static final long LM = (0xFFL<<55);
+
+    private boolean isOpaqueBlock(long block, int[] rawModelIds) {
+        int blockId = Mapper.getBlockId(block);
+        if (blockId == 0) {
+            return false;
+        }
+        int modelId = rawModelIds[blockId];
+        return modelId > 0 && ModelQueries.isFullyOpaque(this.modelMan.getModelMetadataFromClientId(modelId));
+    }
+
+    private void setAOOccupied(int px, int py, int pz) {
+        this.aoOccupancy[py*34 + pz] |= 1L << px;
+    }
+
+    private boolean isAOOccupied(int x, int y, int z) {//Section coordinates, -1 to 32
+        return ((this.aoOccupancy[(y+1)*34 + (z+1)] >>> (x+1)) & 1) != 0;
+    }
+
+    //Builds aoOccupancy from the section and the neighbour faces (already in neighboringFaces), acquiring the edge and
+    // corner neighbours that are needed (only those with blocks along the shared edge/corner)
+    private void buildAOOccupancy(WorldSection section, int faceNeighbourMsk) {
+        final var occ = this.aoOccupancy;
+        final var rawModelIds = this.modelMan._unsafeRawAccess();
+        Arrays.fill(occ, 0);
+        for (int y = 0; y < 32; y++) {
+            for (int z = 0; z < 32; z++) {
+                occ[(y+1)*34 + (z+1)] = Integer.toUnsignedLong(this.opaqueMasks[y*32+z]) << 1;
+            }
+        }
+
+        //Face neighbours, see acquireNeighborData for the neighboringFaces layout
+        for (int side = 0; side < 6; side++) {
+            if ((faceNeighbourMsk & (1<<side)) == 0) continue;
+            int base = side*32*32;
+            int border = (side&1)==0 ? 0 : 33;
+            for (int a = 0; a < 32; a++) {
+                for (int b = 0; b < 32; b++) {
+                    if (!this.isOpaqueBlock(this.neighboringFaces[base + a*32 + b], rawModelIds)) continue;
+                    switch (side>>1) {
+                        case 0 -> this.setAOOccupied(border, a+1, b+1);//x: a=y, b=z
+                        case 1 -> this.setAOOccupied(b+1, border, a+1);//y: a=z, b=x
+                        default -> this.setAOOccupied(b+1, a+1, border);//z: a=y, b=x
+                    }
+                }
+            }
+        }
+
+        //Edge and corner neighbours
+        for (int dy = -1; dy <= 1; dy++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                for (int dx = -1; dx <= 1; dx++) {
+                    if ((dx!=0?1:0) + (dy!=0?1:0) + (dz!=0?1:0) < 2) continue;
+                    if (!this.hasBlocksAlong(dx, dy, dz)) continue;
+
+                    var sec = this.world.acquire(section.lvl, section.x + dx, section.y + dy, section.z + dz);
+                    var raw = sec._unsafeGetRawDataArray();//Note this is not thread safe (same as acquireNeighborData)
+                    for (int y = 0; y < 32; y++) {
+                        if (dy != 0 && y != 0) break;
+                        int ny = dy<0 ? 31 : dy>0 ? 0 : y;
+                        int py = dy<0 ? 0 : dy>0 ? 33 : y+1;
+                        for (int z = 0; z < 32; z++) {
+                            if (dz != 0 && z != 0) break;
+                            int nz = dz<0 ? 31 : dz>0 ? 0 : z;
+                            int pz = dz<0 ? 0 : dz>0 ? 33 : z+1;
+                            for (int x = 0; x < 32; x++) {
+                                if (dx != 0 && x != 0) break;
+                                int nx = dx<0 ? 31 : dx>0 ? 0 : x;
+                                if (this.isOpaqueBlock(raw[(ny<<10)|(nz<<5)|nx], rawModelIds)) {
+                                    this.setAOOccupied(dx<0 ? 0 : dx>0 ? 33 : x+1, py, pz);
+                                }
+                            }
+                        }
+                    }
+                    sec.release(WorldSection.RELEASE_HINT_POSSIBLE_REUSE);
+                }
+            }
+        }
+    }
+
+    //If the section has any (non fluid) block along the edge/corner facing the given neighbour offset
+    private boolean hasBlocksAlong(int dx, int dy, int dz) {
+        for (int y = 0; y < 32; y++) {
+            if (dy < 0 && y != 0) continue;
+            if (dy > 0 && y != 31) continue;
+            for (int z = 0; z < 32; z++) {
+                if (dz < 0 && z != 0) continue;
+                if (dz > 0 && z != 31) continue;
+                int row = this.opaqueMasks[y*32+z] | this.nonOpaqueMasks[y*32+z];
+                if (dx < 0) row &= 1;
+                if (dx > 0) row &= 1<<31;
+                if (row != 0) return true;
+            }
+        }
+        return false;
+    }
+
+    //Baked AO pattern bits for a face, from its block cell (axis position = layer, in-plane position = a, b in mesher
+    // scan order) and facing (data bit 0)
+    private long computeAOBits(long data, int axis, int layer, int a, int b) {
+        long meta = this.modelMan.getModelMetadataFromClientId((int) ((data>>>26)&0xFFFF));
+        if (ModelQueries.isFluid(meta)) {
+            return 0;
+        }
+        int n = (data&1) != 0 ? 1 : -1;
+        //Front cell (in front of the face) and the face's (u, v) axes, matching the shader's per face uv:
+        // Y faces: u=X v=Z, Z faces: u=X v=Y, X faces: u=Y v=Z
+        int fx, fy, fz, ux, uy, uz, vx, vy, vz;
+        if (axis == 0) {//Y, scan a=x b=z
+            fx = a; fy = layer + n; fz = b;
+            ux = 1; uy = 0; uz = 0; vx = 0; vy = 0; vz = 1;
+        } else if (axis == 1) {//Z, scan a=x b=y
+            fx = a; fy = b; fz = layer + n;
+            ux = 1; uy = 0; uz = 0; vx = 0; vy = 1; vz = 0;
+        } else {//X, scan a=z b=y
+            fx = layer + n; fy = b; fz = a;
+            ux = 0; uy = 1; uz = 0; vx = 0; vy = 0; vz = 1;
+        }
+        int bits = 0;
+        if (this.isAOOccupied(fx-ux, fy-uy, fz-uz)) bits |= 1;
+        if (this.isAOOccupied(fx+ux, fy+uy, fz+uz)) bits |= 2;
+        if (this.isAOOccupied(fx-vx, fy-vy, fz-vz)) bits |= 4;
+        if (this.isAOOccupied(fx+vx, fy+vy, fz+vz)) bits |= 8;
+        if (this.isAOOccupied(fx-ux-vx, fy-uy-vy, fz-uz-vz)) bits |= 16;
+        if (this.isAOOccupied(fx+ux-vx, fy+uy-vy, fz+uz-vz)) bits |= 32;
+        if (this.isAOOccupied(fx-ux+vx, fy-uy+vy, fz-uz+vz)) bits |= 64;
+        if (this.isAOOccupied(fx+ux+vx, fy+uy+vy, fz+uz+vz)) bits |= 128;
+        return BakedAO.toQuadBits(BakedAO.patternFor(bits));
+    }
 
     private static boolean shouldMeshNonOpaqueBlockFace(int face, long quad, long meta, long neighborQuad, long neighborMeta) {
         if (((quad^neighborQuad)&(0xFFFFL<<26))==0 && (DISABLE_CULL_SAME_OCCLUDES || ModelQueries.cullsSame(meta))) return false;//This is a hack, if the neigbor and this are the same, dont mesh the face// TODO: FIXME
@@ -1736,6 +1876,7 @@ public class RenderDataFactory {
         if (CHECK_NEIGHBOR_FACE_OCCLUSION) {
             this.acquireNeighborData(section, neighborMsk);
         }
+        this.buildAOOccupancy(section, CHECK_NEIGHBOR_FACE_OCCLUSION ? neighborMsk : 0);
 
         try {
             this.generateYZFaces();
